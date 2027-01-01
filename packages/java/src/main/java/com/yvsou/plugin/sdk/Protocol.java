@@ -1,6 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2027 Hangzhou Domain Zones Technology Co., Ltd.
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  */
 package com.yvsou.plugin.sdk;
 
