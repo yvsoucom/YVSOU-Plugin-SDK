@@ -22,26 +22,28 @@ final class DelegationVerifier
     }
 
     /** @return array{subject_id:int,plugin:string,scopes:list<string>,expires_at:string} */
-    public function verify(string $delegationToken, string $requiredScope): array
+    public function verify(string $delegationToken, string $requiredScope, string $requiredResource): array
     {
         if (!preg_match('/\A[a-z][a-z0-9._-]{0,95}\z/D', $requiredScope)) {
             throw new RuntimeException('Invalid required delegation scope.');
         }
         $response = $this->registration->introspectDelegation($this->pluginNamespace, $delegationToken);
-        return self::validateClaims($response, $this->pluginNamespace, $requiredScope);
+        return self::validateClaims($response, $this->pluginNamespace, $requiredScope, $requiredResource);
     }
 
     /** @param array<string,mixed> $response
      *  @return array{subject_id:int,plugin:string,scopes:list<string>,expires_at:string}
      */
-    public static function validateClaims(array $response, string $pluginNamespace, string $requiredScope): array
+    public static function validateClaims(array $response, string $pluginNamespace, string $requiredScope, string $requiredResource): array
     {
         if (($response['success'] ?? null) !== true
             || !is_int($response['subject_id'] ?? null) || $response['subject_id'] < 1
             || !is_string($response['plugin'] ?? null)
             || !hash_equals($pluginNamespace, $response['plugin'])
             || !is_array($response['scopes'] ?? null)
-            || !is_string($response['expires_at'] ?? null)) {
+            || !is_string($response['expires_at'] ?? null)
+            || !is_string($response['resource'] ?? null)
+            || !hash_equals($requiredResource, $response['resource'])) {
             throw new RuntimeException('Core returned invalid user-delegation claims.');
         }
 

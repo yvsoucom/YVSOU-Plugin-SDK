@@ -17,9 +17,9 @@ final class PluginApiKernelTest extends TestCase
         $verified = [];
         $kernel = new PluginApiKernel(
             'eduplugin',
-            static function (string $token, string $scope) use (&$verified): array {
-                $verified = [$token, $scope];
-                return ['subject_id' => 42, 'plugin' => 'eduplugin', 'scopes' => ['shortcodes.render']];
+            static function (string $token, string $scope, string $resource) use (&$verified): array {
+                $verified = [$token, $scope, $resource];
+                return ['subject_id' => 42, 'plugin' => 'eduplugin', 'scopes' => ['shortcodes.render'], 'resource' => $resource];
             },
             ['sdk-status' => static fn (array $attributes, string $content, array $claims): string =>
                 '<span>EduPlugin connected for user ' . $claims['subject_id'] . '</span>'],
@@ -34,7 +34,7 @@ final class PluginApiKernelTest extends TestCase
 
         self::assertSame(200, $result['status']);
         self::assertSame('<span>EduPlugin connected for user 42</span>', $result['body']['html']);
-        self::assertSame([str_repeat('a', 80), 'shortcodes.render'], $verified);
+        self::assertSame([str_repeat('a', 80), 'shortcodes.render', 'shortcode:sdk-status'], $verified);
     }
 
     public function test_missing_delegation_is_rejected(): void
@@ -48,7 +48,7 @@ final class PluginApiKernelTest extends TestCase
     {
         $kernel = new PluginApiKernel(
             'eduplugin',
-            static fn () => ['subject_id' => 42, 'plugin' => 'moneyplugin', 'scopes' => ['shortcodes.render']],
+            static fn () => ['subject_id' => 42, 'plugin' => 'moneyplugin', 'scopes' => ['shortcodes.render'], 'resource' => 'shortcode:sdk-status'],
         );
         $result = $kernel->handle(
             'POST',
@@ -63,7 +63,7 @@ final class PluginApiKernelTest extends TestCase
     {
         $kernel = new PluginApiKernel(
             'eduplugin',
-            static fn () => ['subject_id' => 42, 'plugin' => 'eduplugin', 'scopes' => ['shortcodes.render']],
+            static fn () => ['subject_id' => 42, 'plugin' => 'eduplugin', 'scopes' => ['shortcodes.render'], 'resource' => 'shortcode:not-registered'],
         );
         $result = $kernel->handle(
             'POST',
@@ -78,7 +78,7 @@ final class PluginApiKernelTest extends TestCase
     {
         $kernel = new PluginApiKernel(
             'eduplugin',
-            static fn () => ['subject_id' => 42, 'plugin' => 'eduplugin', 'scopes' => ['filters.apply']],
+            static fn () => ['subject_id' => 42, 'plugin' => 'eduplugin', 'scopes' => ['filters.apply'], 'resource' => 'filter:append'],
             [],
             ['append' => static fn (mixed $value): mixed => (string) $value . '-plugin'],
         );

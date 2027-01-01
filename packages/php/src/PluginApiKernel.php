@@ -16,7 +16,7 @@ use Throwable;
 final class PluginApiKernel
 {
     /**
-     * @param callable(string,string):array $verifyDelegation
+     * @param callable(string,string,string):array $verifyDelegation
      * @param array<string,callable(array,string,array):string> $shortcodes
      * @param array<string,callable(mixed,array,array):mixed> $filters
      */
@@ -56,21 +56,29 @@ final class PluginApiKernel
         if ($operation === null) return $this->response(404, ['error' => 'not_found']);
 
         try {
-            $claims = ($this->verifyDelegation)($match[1], $operation);
+            $payload = json_decode($rawBody, true, 64, JSON_THROW_ON_ERROR);
+        } catch (\\JsonException) {
+            return $this->response(400, ['error' => 'invalid_json']);
+        }
+        if (!is_array($payload)) return $this->response(400, ['error' => 'invalid_payload']);
+
+        $tag = $payload['tag'] ?? null;
+        if (!is_string($tag) || !preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D', $tag)) {
+            return $this->response(400, ['error' => 'invalid_resource']);
+        }
+        $resource = ($operation === 'shortcodes.render' ? 'shortcode:' : 'filter:') . $tag;
+
+        try {
+            $claims = ($this->verifyDelegation)($match[1], $operation, $resource);
         } catch (Throwable) {
             return $this->response(401, ['error' => 'delegation_invalid']);
         }
         if (!is_array($claims) || ($claims['plugin'] ?? null) !== $this->pluginNamespace
-            || !in_array($operation, (array) ($claims['scopes'] ?? []), true)) {
+            || !in_array($operation, (array) ($claims['scopes'] ?? []), true)
+            || !is_string($claims['resource'] ?? null)
+            || !hash_equals($resource, $claims['resource'])) {
             return $this->response(403, ['error' => 'delegation_scope_denied']);
         }
-
-        try {
-            $payload = json_decode($rawBody, true, 64, JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
-            return $this->response(400, ['error' => 'invalid_json']);
-        }
-        if (!is_array($payload)) return $this->response(400, ['error' => 'invalid_payload']);
 
         if ($operation === 'shortcodes.render') {
             $tag = $payload['tag'] ?? null;

@@ -21,7 +21,8 @@ final class DelegationVerifierTest extends TestCase
             'plugin' => 'eduplugin',
             'scopes' => ['shortcodes.render'],
             'expires_at' => date(DATE_ATOM, time() + 60),
-        ], 'eduplugin', 'shortcodes.render');
+            'resource' => 'shortcode:course-list',
+        ], 'eduplugin', 'shortcodes.render', 'shortcode:course-list');
 
         self::assertSame(42, $claims['subject_id']);
         self::assertSame('eduplugin', $claims['plugin']);
@@ -37,7 +38,8 @@ final class DelegationVerifierTest extends TestCase
             'plugin' => 'moneyplugin',
             'scopes' => ['shortcodes.render'],
             'expires_at' => date(DATE_ATOM, time() + 60),
-        ], 'eduplugin', 'shortcodes.render');
+            'resource' => 'shortcode:course-list',
+        ], 'eduplugin', 'shortcodes.render', 'shortcode:course-list');
     }
 
     public function test_missing_required_scope_is_rejected(): void
@@ -49,7 +51,8 @@ final class DelegationVerifierTest extends TestCase
             'plugin' => 'eduplugin',
             'scopes' => ['filters.apply'],
             'expires_at' => date(DATE_ATOM, time() + 60),
-        ], 'eduplugin', 'shortcodes.render');
+            'resource' => 'shortcode:course-list',
+        ], 'eduplugin', 'shortcodes.render', 'shortcode:course-list');
     }
 
     public function test_expired_delegation_is_rejected(): void
@@ -61,6 +64,7 @@ final class DelegationVerifierTest extends TestCase
             'plugin' => 'eduplugin',
             'scopes' => ['shortcodes.render'],
             'expires_at' => date(DATE_ATOM, time() - 60),
-        ], 'eduplugin', 'shortcodes.render');
+            'resource' => 'shortcode:course-list',
+        ], 'eduplugin', 'shortcodes.render', 'shortcode:course-list');
     }
 }
