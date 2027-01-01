@@ -47,3 +47,13 @@ Core checks the plugin's current approved scope and the user's Core policy befor
 ## Development
 
 Run PHP and Java package test suites independently. Releases are versioned and immutable; consumers should pin released versions.
+
+
+## Plugin-owned Start menus and actions
+
+The PHP `PluginApiKernel` supports two additional delegated endpoints:
+
+- `POST /api/v1/core/menu/tree` — returns the plugin-owned nested menu manifest.
+- `POST /api/v1/core/actions/execute` — dispatches a stable plugin-owned action identifier.
+
+Both endpoints require a Core-issued one-time delegation whose operation and exact resource match `menus.read` / `menu:tree` or `actions.execute` / `action:<id>`. The kernel validates menu depth, node count, identifiers, labels, and leaf-action structure. It executes only action IDs explicitly registered by the plugin. Core should sanitize returned HTML before rendering it. Menu data is not persisted by Core; the plugin remains the source of truth.
