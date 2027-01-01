@@ -2,9 +2,9 @@
 /** SPDX-FileCopyrightText: 2027 Hangzhou Domain Zones Technology Co., Ltd. */
 /** SPDX-License-Identifier: Apache-2.0 */
 declare(strict_types=1);
-namespace Yvsou\\PluginSdk\\Tests;
-use PHPUnit\\Framework\\TestCase;
-use Yvsou\\PluginSdk\\PluginApiKernel;
+namespace Yvsou\PluginSdk\Tests;
+use PHPUnit\Framework\TestCase;
+use Yvsou\PluginSdk\PluginApiKernel;
 
 final class PluginMenuApiTest extends TestCase
 {

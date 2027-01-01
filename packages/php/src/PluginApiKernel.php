@@ -5,7 +5,7 @@
  */
 declare(strict_types=1);
 
-namespace Yvsou\\PluginSdk;
+namespace Yvsou\PluginSdk;
 
 use Throwable;
 
@@ -30,8 +30,8 @@ final class PluginApiKernel
         private readonly mixed $menu = [],
         private readonly array $actions = [],
     ) {
-        if (!preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D', $pluginNamespace) || !is_callable($verifyDelegation)) {
-            throw new \\InvalidArgumentException('Invalid plugin API kernel configuration.');
+        if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $pluginNamespace) || !is_callable($verifyDelegation)) {
+            throw new \InvalidArgumentException('Invalid plugin API kernel configuration.');
         }
     }
 
@@ -48,13 +48,13 @@ final class PluginApiKernel
                 break;
             }
         }
-        if (!preg_match('/\\ABearer ([A-Za-z0-9_-]{32,256})\\z/D', $authorization, $match)) {
+        if (!preg_match('/\ABearer ([A-Za-z0-9_-]{32,256})\z/D', $authorization, $match)) {
             return $this->response(401, ['error' => 'delegation_required']);
         }
 
         try {
             $payload = json_decode($rawBody, true, 64, JSON_THROW_ON_ERROR);
-        } catch (\\JsonException) {
+        } catch (\JsonException) {
             return $this->response(400, ['error' => 'invalid_json']);
         }
         if (!is_array($payload)) return $this->response(400, ['error' => 'invalid_payload']);
@@ -64,11 +64,11 @@ final class PluginApiKernel
         $tag = $payload['tag'] ?? null;
         if ($path === '/api/v1/core/shortcodes/render') {
             $operation = 'shortcodes.render';
-            if (!is_string($tag) || !preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D', $tag)) return $this->response(400, ['error' => 'invalid_resource']);
+            if (!is_string($tag) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $tag)) return $this->response(400, ['error' => 'invalid_resource']);
             $resource = 'shortcode:' . $tag;
         } elseif ($path === '/api/v1/core/filters/apply') {
             $operation = 'filters.apply';
-            if (!is_string($tag) || !preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D', $tag)) return $this->response(400, ['error' => 'invalid_resource']);
+            if (!is_string($tag) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $tag)) return $this->response(400, ['error' => 'invalid_resource']);
             $resource = 'filter:' . $tag;
         } elseif ($path === '/api/v1/core/menu/tree') {
             $operation = 'menus.read';
@@ -76,7 +76,7 @@ final class PluginApiKernel
         } elseif ($path === '/api/v1/core/actions/execute') {
             $operation = 'actions.execute';
             $action = $payload['action'] ?? null;
-            if (!is_string($action) || !preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D', $action)) return $this->response(400, ['error' => 'invalid_resource']);
+            if (!is_string($action) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $action)) return $this->response(400, ['error' => 'invalid_resource']);
             $resource = 'action:' . $action;
         } else {
             return $this->response(404, ['error' => 'not_found']);
@@ -145,14 +145,14 @@ final class PluginApiKernel
     {
         if ($depth > 8 || count($nodes) > 100) return false;
         foreach ($nodes as $node) {
-            if (!is_array($node) || !is_string($node['id'] ?? null) || !preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D', $node['id'])
+            if (!is_array($node) || !is_string($node['id'] ?? null) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $node['id'])
                 || isset($ids[$node['id']]) || !is_string($node['label'] ?? null)
                 || trim($node['label']) === '' || strlen($node['label']) > 120) return false;
             $ids[$node['id']] = true;
             $children = $node['children'] ?? [];
             $action = $node['action'] ?? null;
             if (!is_array($children) || ($children !== [] && $action !== null)
-                || ($children === [] && (!is_string($action) || !preg_match('/\\A[a-z][a-z0-9_-]{0,63}\\z/D', $action)))) return false;
+                || ($children === [] && (!is_string($action) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $action)))) return false;
             if ($children !== [] && !$this->validMenuTree($children, $depth + 1, $ids)) return false;
         }
         return true;
