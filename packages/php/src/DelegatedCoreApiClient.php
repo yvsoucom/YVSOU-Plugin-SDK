@@ -40,7 +40,7 @@ final class DelegatedCoreApiClient
             || !preg_match('~\A/api/v1/[A-Za-z0-9_/-]+\z~D', $path)) {
             throw new RuntimeException('Invalid delegated Core API target.');
         }
-        $body = is_string($payload) ? $payload : Protocol::canonicalJson($payload);
+        $body = is_string($payload) ? $payload : (($method === 'GET' && $payload === []) ? '' : Protocol::canonicalJson($payload));
         $resource = 'api:' . $method . ':' . $path;
         $issued = $this->sessions->requestToken($this->pluginNamespace, $sessionHandle, $scope, $resource);
         $proxyToken = $issued['delegation_token'] ?? null;
