@@ -186,7 +186,7 @@ class RegistrationClient
     }
 
     /** Send a signed, registration-bound Core API request. */
-    public function signedRequest(string $method, string $pathAndQuery, string $body = '', ?string $bearer = null): array
+    public function signedRequest(string $method, string $pathAndQuery, string $body = '', ?string $bearer = null, array $extraHeaders = []): array
     {
         if (empty($this->state['registration_id'])) {
             throw new RuntimeException('Plugin registration is not initialized.');
@@ -218,7 +218,36 @@ class RegistrationClient
         if ($bearer !== null && $bearer !== '') {
             $headers[] = 'Authorization: Bearer ' . $bearer;
         }
+        foreach ($extraHeaders as $name => $value) {
+            if (!is_string($name) || !is_string($value)
+                || !preg_match('/\\A[A-Za-z0-9-]{1,64}\\z/D', $name)
+                || str_contains($value, "\r") || str_contains($value, "\n")) {
+                throw new RuntimeException('Invalid additional Core request header.');
+            }
+            $headers[] = $name . ': ' . $value;
+        }
         return $this->send($method, $pathAndQuery, $body, $headers);
+    }
+
+
+    /** Call a shared Core business API using plugin identity plus one single-use user proxy token. */
+    public function callDelegatedApi(
+        string $method,
+        string $pathAndQuery,
+        string $body,
+        string $pluginCredential,
+        string $userProxyToken,
+    ): array {
+        if ($pluginCredential === '' || $userProxyToken === '' || strlen($userProxyToken) > 256) {
+            throw new RuntimeException('Plugin credential and user proxy token are required.');
+        }
+        return $this->signedRequest(
+            $method,
+            $pathAndQuery,
+            $body,
+            $pluginCredential,
+            ['X-User-Proxy-Token' => $userProxyToken],
+        );
     }
 
     public function keyId(): string
