@@ -5,10 +5,10 @@
  */
 declare(strict_types=1);
 
-namespace Yvsou\PluginSdk;
+namespace Yvsou\\PluginSdk;
 
 use RuntimeException;
-use Yvsou\PluginSdk\Protocol;
+use Yvsou\\PluginSdk\\Protocol;
 
 /**
  * Durable Ed25519 identity and signed Core registration transport.
@@ -58,13 +58,14 @@ class RegistrationClient
             throw new RuntimeException('Invalid plugin registration details.');
         }
         foreach ($normalized['requested_scopes'] as $scope) {
-            if (!preg_match('/\A[a-z][a-z0-9._-]{0,95}\z/D', $scope)) {
+            if (!preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $scope)) {
                 throw new RuntimeException('Invalid requested scope.');
             }
         }
         $nonce = self::nonce();
         $timestamp = time();
         $public = self::encode($this->state['public_key']);
+        $keyId = $this->keyId();
         $transcript = Protocol::registrationTranscript($normalized, $public, $nonce, $timestamp);
         $signature = Protocol::sign($transcript, $this->state['secret_key']);
         $payload = $normalized + [
@@ -74,13 +75,12 @@ class RegistrationClient
             'signature' => $signature,
         ];
         $response = $this->send('POST', '/api/v1/plugins/registrations', self::canonical($payload));
-        $this->acceptReceipt($response);
-        $this->state['registration_id'] = (string) ($response['registration']['registration_id'] ?? '');
-        if ($this->state['registration_id'] === '') {
-            throw new RuntimeException('Core returned no registration ID.');
-        }
-        $this->state['status'] = (string) ($response['registration']['status'] ?? 'pending');
-        $this->state['approved_scopes'] = $response['registration']['approved_scopes'] ?? [];
+        $this->acceptReceipt($response, null, $keyId, $normalized['deployment_type'], $normalized['requested_scopes']);
+        $this->state['registration_id'] = (string) $response['registration']['registration_id'];
+        $this->state['status'] = (string) $response['registration']['status'];
+        $this->state['approved_scopes'] = $response['registration']['approved_scopes'];
+        $this->state['requested_scopes'] = $normalized['requested_scopes'];
+        $this->state['deployment_type'] = $normalized['deployment_type'];
         $this->save();
         return $response['registration'];
     }
@@ -101,14 +101,17 @@ class RegistrationClient
             'key_id' => $keyId, 'nonce' => $nonce, 'timestamp' => $timestamp, 'signature' => $signature,
         ], '', '&', PHP_QUERY_RFC3986);
         $response = $this->send('GET', '/api/v1/plugins/registrations/' . rawurlencode($id) . '/status?' . $query, '');
-        $this->acceptReceipt($response);
+        $this->acceptReceipt(
+            $response,
+            $id,
+            $keyId,
+            isset($this->state['deployment_type']) ? (string) $this->state['deployment_type'] : null,
+            isset($this->state['requested_scopes']) && is_array($this->state['requested_scopes'])
+                ? $this->state['requested_scopes'] : null,
+        );
         $registration = $response['registration'];
-        if (($registration['registration_id'] ?? null) !== $id
-            || ($registration['plugin_key_id'] ?? null) !== $keyId) {
-            throw new RuntimeException('Core approval receipt is bound to a different plugin identity.');
-        }
-        $this->state['status'] = (string) ($registration['status'] ?? 'pending');
-        $this->state['approved_scopes'] = $registration['approved_scopes'] ?? [];
+        $this->state['status'] = (string) $registration['status'];
+        $this->state['approved_scopes'] = $registration['approved_scopes'];
         $this->state['last_poll_at'] = time();
         $this->save();
         return $registration;
@@ -130,7 +133,7 @@ class RegistrationClient
             throw new RuntimeException('Plugin registration is not initialized.');
         }
         if ($pathAndQuery === '' || $pathAndQuery[0] !== '/' || str_contains($pathAndQuery, '#')
-            || str_contains($pathAndQuery, "\r") || str_contains($pathAndQuery, "\n")) {
+            || str_contains($pathAndQuery, "\\r") || str_contains($pathAndQuery, "\\n")) {
             throw new RuntimeException('Invalid Core request target.');
         }
         $timestamp = time();
@@ -164,20 +167,62 @@ class RegistrationClient
         return Protocol::keyId($this->state['public_key']);
     }
 
-    private function acceptReceipt(array $response): void
-    {
+    /**
+     * Verify the Core signature, pinned key, receipt protocol, and binding to
+     * this plugin identity before accepting any status or scope information.
+     *
+     * @param array<string,mixed> $response
+     * @param list<string>|null $expectedScopes
+     */
+    private function acceptReceipt(
+        array $response,
+        ?string $expectedRegistrationId = null,
+        ?string $expectedKeyId = null,
+        ?string $expectedDeploymentType = null,
+        ?array $expectedScopes = null,
+    ): void {
         $registration = $response['registration'] ?? null;
-        $signature = self::decode((string) ($response['signature'] ?? ''));
+        $signature = (string) ($response['signature'] ?? '');
         $returnedKey = self::decode((string) ($response['core_public_key'] ?? ''));
-        if (!is_array($registration) || $signature === null || $returnedKey === null
+        $keyId = $expectedKeyId ?? $this->keyId();
+
+        if (!is_array($registration) || $returnedKey === null
             || !hash_equals($this->corePublicKey, $returnedKey)
-            || strlen($signature) !== SODIUM_CRYPTO_SIGN_BYTES
-            || !Protocol::verify(Protocol::canonicalJson($registration), self::encode($signature), $this->corePublicKey)) {
-            throw new RuntimeException('Core registration receipt signature or pinned key is invalid.');
+            || !Protocol::verifyReceipt($registration, $signature, $this->corePublicKey)) {
+            throw new RuntimeException('Core registration receipt signature, protocol, or pinned key is invalid.');
         }
-        $expectedKeyId = substr(hash('sha256', $this->corePublicKey), 0, 32);
-        if (($registration['core_key_id'] ?? null) !== $expectedKeyId) {
-            throw new RuntimeException('Core registration receipt key ID is invalid.');
+
+        $registrationId = $registration['registration_id'] ?? null;
+        $pluginKeyId = $registration['plugin_key_id'] ?? null;
+        $deploymentType = $registration['deployment_type'] ?? null;
+        $status = $registration['status'] ?? null;
+        $approvedScopes = $registration['approved_scopes'] ?? null;
+
+        if (!is_string($registrationId) || !preg_match('/\\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\z/iD', $registrationId)
+            || !is_string($pluginKeyId) || !hash_equals($keyId, $pluginKeyId)
+            || !in_array($deploymentType, ['local', 'remote'], true)
+            || !in_array($status, ['pending', 'registered', 'enabled', 'disabled', 'revoked'], true)
+            || !is_array($approvedScopes)
+            || !is_int($registration['issued_at'] ?? null) || $registration['issued_at'] <= 0) {
+            throw new RuntimeException('Core approval receipt fields are invalid or not bound to this plugin identity.');
+        }
+
+        if ($expectedRegistrationId !== null && !hash_equals($expectedRegistrationId, $registrationId)) {
+            throw new RuntimeException('Core approval receipt is bound to a different registration.');
+        }
+        if ($expectedDeploymentType !== null && $expectedDeploymentType !== $deploymentType) {
+            throw new RuntimeException('Core approval receipt deployment type does not match the registration request.');
+        }
+
+        $seen = [];
+        foreach ($approvedScopes as $scope) {
+            if (!is_string($scope) || !preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $scope) || isset($seen[$scope])) {
+                throw new RuntimeException('Core approval receipt contains invalid scopes.');
+            }
+            $seen[$scope] = true;
+        }
+        if ($expectedScopes !== null && array_diff($approvedScopes, $expectedScopes) !== []) {
+            throw new RuntimeException('Core approval receipt grants a scope that this plugin did not request.');
         }
     }
 
@@ -190,7 +235,7 @@ class RegistrationClient
         $context = stream_context_create([
             'http' => [
                 'method' => strtoupper($method),
-                'header' => implode("\r\n", $headers) . "\r\n",
+                'header' => implode("\\r\\n", $headers) . "\\r\\n",
                 'content' => $body,
                 'timeout' => 10,
                 'ignore_errors' => true,
@@ -209,12 +254,12 @@ class RegistrationClient
         $responseBody = @file_get_contents($this->baseUrl . $target, false, $context);
         $statusLine = $http_response_header[0] ?? '';
         if (!is_string($responseBody) || strlen($responseBody) > 1048576
-            || !preg_match('/\s([1-5][0-9]{2})\s/', $statusLine, $match)) {
+            || !preg_match('/\\s([1-5][0-9]{2})\\s/', $statusLine, $match)) {
             throw new RuntimeException('Core request failed without a valid HTTP response.');
         }
         try {
             $decoded = json_decode($responseBody, true, 32, JSON_THROW_ON_ERROR);
-        } catch (\Throwable $error) {
+        } catch (\\Throwable $error) {
             throw new RuntimeException('Core returned invalid JSON.', 0, $error);
         }
         if ((int) $match[1] < 200 || (int) $match[1] >= 300 || !is_array($decoded) || ($decoded['success'] ?? false) !== true) {
@@ -253,6 +298,8 @@ class RegistrationClient
             'registration_id' => null,
             'status' => 'unregistered',
             'approved_scopes' => [],
+            'requested_scopes' => [],
+            'deployment_type' => null,
         ];
         $this->state = $state;
         $this->save();
@@ -305,12 +352,12 @@ class RegistrationClient
 
     private static function decode(string $value): ?string
     {
-        if ($value === '' || !preg_match('/\A[A-Za-z0-9_-]+\z/D', $value)) {
+        if ($value === '' || !preg_match('/\\A[A-Za-z0-9_-]+\\z/D', $value)) {
             return null;
         }
         try {
             return Protocol::decode($value);
-        } catch (\Throwable) {
+        } catch (\\Throwable) {
             return null;
         }
     }
