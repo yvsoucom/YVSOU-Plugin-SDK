@@ -10,12 +10,12 @@
   },
   "autoload": {
     "psr-4": {
-      "Yvsou\\\\PluginSdk\\\\": "src/"
+      "Yvsou\\PluginSdk\\": "src/"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "Yvsou\\\\PluginSdk\\\\Tests\\\\": "tests/"
+      "Yvsou\\PluginSdk\\Tests\\": "tests/"
     }
   },
   "scripts": {
