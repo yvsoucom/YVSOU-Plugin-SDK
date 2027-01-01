@@ -2,75 +2,58 @@
 
 PHP 8.2+, Composer and the Sodium extension are required.
 
-Install the SDK in an independent plugin application:
+Install the SDK:
 
 ```bash
 composer require yvsou/plugin-sdk
 ```
 
-Configure the Core HTTPS origin, the out-of-band pinned Core Ed25519 public key,
-and a durable identity file outside the web root:
+Configure `CORE_API_BASE_URL`, `PLUGIN_CORE_PUBLIC_KEY` (pinned out-of-band),
+and `PLUGIN_IDENTITY_FILE` (durable path outside the web root). The SDK
+creates the Ed25519 identity file with owner-only permissions.
 
-```dotenv
-CORE_API_BASE_URL=https://core.example.test
-PLUGIN_CORE_PUBLIC_KEY=BASE64URL_PINNED_CORE_PUBLIC_KEY
-PLUGIN_IDENTITY_FILE=/var/lib/my-plugin/plugin-identity.json
-```
-
-The identity file is created with owner-only permissions. Back it up securely;
-losing it means losing that plugin installation's registered identity.
-
-## Minimal plugin
+## Native PHP
 
 ```php
 use Yvsou\PluginSdk\Plugin;
+use Yvsou\PluginSdk\NativePhpAdapter;
 
 $plugin = Plugin::create('myplugin', [
     'display_name' => 'My Plugin',
-    'description' => 'An independent YVSOU plugin',
     'version' => '1.0.0',
-    'operator' => 'Example',
     'deployment_type' => 'remote',
     'requested_scopes' => ['menus.read', 'actions.execute'],
 ]);
 
-$plugin->register(); // First call submits; later calls poll the same registration.
-
+$plugin->register();
 $plugin
-    ->menu([
-        ['id' => 'workspace', 'label' => 'Workspace', 'children' => [
-            ['id' => 'overview', 'label' => 'Overview', 'action' => 'workspace.overview'],
-        ]],
-    ])
-    ->action('workspace.overview', static function (array $input, array $user): string {
-        return '<main><h2>Workspace</h2><p>Plugin-owned page content.</p></main>';
-    });
+    ->menu([['id' => 'workspace', 'label' => 'Workspace', 'action' => 'workspace.home']])
+    ->action('workspace.home', static fn(array $input, array $user): string =>
+        '<main><h2>Workspace</h2></main>'
+    );
+
+NativePhpAdapter::emit($plugin);
 ```
 
-Your HTTP framework only needs to route the plugin protocol paths to
-`$plugin->handle($method, $path, $headers, $rawBody)` and translate the
-returned `status` and `body` to an HTTP response. The SDK verifies the
-Core-issued delegation and dispatches only handlers registered by your app.
-Laravel and native PHP use the same facade; framework-specific adapters can
-be layered on top without changing the protocol or business code.
+## Laravel
 
-Supported SDK routes:
+Extend `Yvsou\\PluginSdk\\Laravel\\PluginServiceProvider`, register your
+provider with Laravel, and override `configurePlugin()` to declare your
+plugin's menu and action handlers. The SDK registers its four protocol routes.
+Publish/copy the configuration template from
+`src/Laravel/config.php` to `config/yvsou-plugin.php` and fill in namespace,
+registration details and Core settings.
 
-- `POST /api/v1/core/menu/tree`
-- `POST /api/v1/core/actions/execute`
-- `POST /api/v1/core/shortcodes/render`
-- `POST /api/v1/core/filters/apply`
-
-Each request requires a Core-issued one-time delegation token in the Bearer
-header. Do not accept plugin-supplied user IDs or trust a menu selection as
-authorization. Every action must validate its own business permissions.
+The provider is an optional Laravel integration; the core SDK remains
+framework-independent. Both native PHP and Laravel use the same Plugin facade
+and protocol implementation.
 
 ## Shared Core APIs
 
-Use `DelegatedCoreApiClient` from a handler to call a shared Core API. It
-requests a fresh, single-use user proxy token for each exact operation and
-resource. The plugin must have the relevant scope approved and the user must
-have the corresponding Core permission.
+Use `DelegatedCoreApiClient` inside an action handler. It obtains a fresh,
+single-use user proxy token for each exact Core API operation and resource.
+The plugin must have the relevant scope approved and the user must have the
+corresponding Core permission.
 
 ```php
 use Yvsou\PluginSdk\DelegatedCoreApiClient;
@@ -84,5 +67,6 @@ $result = $core->request(
 );
 ```
 
-See the repository root README and normative protocol specification for the
-complete registration, credential, signature, delegation and conformance model.
+Never expose delegation handles, plugin credentials or proxy tokens to the
+browser. Never treat a menu item as authorization. The plugin must enforce its
+own business permissions on every action.
