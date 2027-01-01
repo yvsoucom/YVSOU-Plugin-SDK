@@ -58,7 +58,7 @@ class RegistrationClient
             throw new RuntimeException('Invalid plugin registration details.');
         }
         foreach ($normalized['requested_scopes'] as $scope) {
-            if (!preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $scope)) {
+            if (!preg_match('/\A[a-z][a-z0-9._-]{0,95}\z/D', $scope)) {
                 throw new RuntimeException('Invalid requested scope.');
             }
         }
@@ -133,7 +133,7 @@ class RegistrationClient
             throw new RuntimeException('Plugin registration is not initialized.');
         }
         if ($pathAndQuery === '' || $pathAndQuery[0] !== '/' || str_contains($pathAndQuery, '#')
-            || str_contains($pathAndQuery, "\\r") || str_contains($pathAndQuery, "\\n")) {
+            || str_contains($pathAndQuery, "\r") || str_contains($pathAndQuery, "\n")) {
             throw new RuntimeException('Invalid Core request target.');
         }
         $timestamp = time();
@@ -198,7 +198,7 @@ class RegistrationClient
         $status = $registration['status'] ?? null;
         $approvedScopes = $registration['approved_scopes'] ?? null;
 
-        if (!is_string($registrationId) || !preg_match('/\\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\z/iD', $registrationId)
+        if (!is_string($registrationId) || !preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/iD', $registrationId)
             || !is_string($pluginKeyId) || !hash_equals($keyId, $pluginKeyId)
             || !in_array($deploymentType, ['local', 'remote'], true)
             || !in_array($status, ['pending', 'registered', 'enabled', 'disabled', 'revoked'], true)
@@ -216,7 +216,7 @@ class RegistrationClient
 
         $seen = [];
         foreach ($approvedScopes as $scope) {
-            if (!is_string($scope) || !preg_match('/\\A[a-z][a-z0-9._-]{0,95}\\z/D', $scope) || isset($seen[$scope])) {
+            if (!is_string($scope) || !preg_match('/\A[a-z][a-z0-9._-]{0,95}\z/D', $scope) || isset($seen[$scope])) {
                 throw new RuntimeException('Core approval receipt contains invalid scopes.');
             }
             $seen[$scope] = true;
@@ -224,6 +224,18 @@ class RegistrationClient
         if ($expectedScopes !== null && array_diff($approvedScopes, $expectedScopes) !== []) {
             throw new RuntimeException('Core approval receipt grants a scope that this plugin did not request.');
         }
+    }
+
+    /** @param list<string> $headers */
+    private static function serializeHeaders(array $headers): string
+    {
+        foreach ($headers as $header) {
+            if (str_contains($header, "\r") || str_contains($header, "\n")) {
+                throw new RuntimeException('Invalid HTTP header value.');
+            }
+        }
+
+        return implode("\r\n", $headers) . "\r\n";
     }
 
     private function send(string $method, string $target, string $body, array $headers = []): array
@@ -235,7 +247,7 @@ class RegistrationClient
         $context = stream_context_create([
             'http' => [
                 'method' => strtoupper($method),
-                'header' => implode("\\r\\n", $headers) . "\\r\\n",
+                'header' => self::serializeHeaders($headers),
                 'content' => $body,
                 'timeout' => 10,
                 'ignore_errors' => true,
@@ -254,7 +266,7 @@ class RegistrationClient
         $responseBody = @file_get_contents($this->baseUrl . $target, false, $context);
         $statusLine = $http_response_header[0] ?? '';
         if (!is_string($responseBody) || strlen($responseBody) > 1048576
-            || !preg_match('/\\s([1-5][0-9]{2})\\s/', $statusLine, $match)) {
+            || !preg_match('/\s([1-5][0-9]{2})\s/', $statusLine, $match)) {
             throw new RuntimeException('Core request failed without a valid HTTP response.');
         }
         try {
@@ -352,7 +364,7 @@ class RegistrationClient
 
     private static function decode(string $value): ?string
     {
-        if ($value === '' || !preg_match('/\\A[A-Za-z0-9_-]+\\z/D', $value)) {
+        if ($value === '' || !preg_match('/\A[A-Za-z0-9_-]+\z/D', $value)) {
             return null;
         }
         try {
