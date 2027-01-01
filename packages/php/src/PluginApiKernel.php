@@ -57,7 +57,7 @@ final class PluginApiKernel
 
         try {
             $payload = json_decode($rawBody, true, 64, JSON_THROW_ON_ERROR);
-        } catch (\\JsonException) {
+        } catch (\JsonException) {
             return $this->response(400, ['error' => 'invalid_json']);
         }
         if (!is_array($payload)) return $this->response(400, ['error' => 'invalid_payload']);
