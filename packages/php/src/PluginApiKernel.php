@@ -73,6 +73,17 @@ final class PluginApiKernel
         } catch (Throwable) {
             return $this->response(401, ['error' => 'delegation_invalid']);
         }
+        $sessionHandle = null;
+        foreach ($headers as $name => $value) {
+            if (strtolower((string) $name) === 'x-plugin-delegation-session' && is_string($value)) {
+                $sessionHandle = $value;
+                break;
+            }
+        }
+        if ($sessionHandle !== null && !preg_match('/\\A[A-Za-z0-9_-]{32,256}\\z/D', $sessionHandle)) {
+            return $this->response(401, ['error' => 'delegation_session_invalid']);
+        }
+
         if (!is_array($claims) || ($claims['plugin'] ?? null) !== $this->pluginNamespace
             || !in_array($operation, (array) ($claims['scopes'] ?? []), true)
             || !is_string($claims['resource'] ?? null)
@@ -80,7 +91,7 @@ final class PluginApiKernel
             return $this->response(403, ['error' => 'delegation_scope_denied']);
         }
 
-        if ($operation === 'shortcodes.render') {
+        if (is_string($sessionHandle)) {\n            $claims['delegation_session_handle'] = $sessionHandle;\n        }\n\n        if ($operation === 'shortcodes.render') {
             $tag = $payload['tag'] ?? null;
             $attributes = $payload['attributes'] ?? [];
             $content = $payload['content'] ?? '';
