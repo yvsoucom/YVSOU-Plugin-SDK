@@ -24,6 +24,8 @@ jobs:
         run: composer validate --strict
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
+      - name: Lint all PHP SDK files
+        run: find packages/php -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Run PHP tests
         run: vendor/bin/phpunit packages/php/tests
 
