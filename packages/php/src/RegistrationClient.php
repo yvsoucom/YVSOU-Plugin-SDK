@@ -117,6 +117,45 @@ class RegistrationClient
         return $registration;
     }
 
+    /**
+     * Publish this independent process's HTTPS API endpoint as signed metadata.
+     * This is a one-time/runtime self-report, not a Core health check.
+     *
+     * @param array<string,mixed> $metadata
+     * @return array<string,mixed>
+     */
+    public function updateRuntimeMetadata(array $metadata): array
+    {
+        $registrationId = (string) ($this->state['registration_id'] ?? '');
+        if ($registrationId === '') {
+            throw new RuntimeException('Plugin registration is not initialized.');
+        }
+        $nonce = self::nonce();
+        $timestamp = time();
+        $keyId = $this->keyId();
+        $transcript = Protocol::metadataTranscript($registrationId, $keyId, $metadata, $nonce, $timestamp);
+        $payload = [
+            'key_id' => $keyId,
+            'metadata' => $metadata,
+            'nonce' => $nonce,
+            'timestamp' => $timestamp,
+            'signature' => Protocol::sign($transcript, $this->state['secret_key']),
+        ];
+        $response = $this->send('POST', '/api/v1/plugins/runtime-metadata', self::canonical($payload));
+        $this->acceptReceipt(
+            $response,
+            $registrationId,
+            $keyId,
+            isset($this->state['deployment_type']) ? (string) $this->state['deployment_type'] : null,
+            isset($this->state['requested_scopes']) && is_array($this->state['requested_scopes'])
+                ? $this->state['requested_scopes'] : null,
+        );
+        $this->state['status'] = (string) $response['registration']['status'];
+        $this->state['approved_scopes'] = $response['registration']['approved_scopes'];
+        $this->save();
+        return $response['registration'];
+    }
+
     /** Obtain a short-lived Core bearer only after the identity has been enabled. */
     public function issueCredential(): array
     {
