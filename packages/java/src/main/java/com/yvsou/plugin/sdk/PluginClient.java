@@ -91,6 +91,23 @@ public final class PluginClient {
         return receipt(response);
     }
 
+    public synchronized Map<String,Object> updateRuntimeMetadata(LinkedHashMap<String,Object> metadata) {
+        if (registrationId == null) throw new IllegalStateException("Plugin registration is not initialized.");
+        String nonce = nonce();
+        long timestamp = java.time.Instant.now().getEpochSecond();
+        String keyId = keyId();
+        String transcript = Protocol.metadataTranscript(registrationId, keyId, metadata, nonce, timestamp);
+        LinkedHashMap<String,Object> payload = new LinkedHashMap<>();
+        payload.put("key_id", keyId);
+        payload.put("metadata", metadata);
+        payload.put("nonce", nonce);
+        payload.put("timestamp", timestamp);
+        payload.put("signature", Protocol.sign(transcript, identity.getPrivate()));
+        Map<String,Object> response = send("POST", "/api/v1/plugins/runtime-metadata", Protocol.canonicalJson(payload), Map.of());
+        acceptReceipt(response, registrationId, deploymentType, requestedScopes);
+        return receipt(response);
+    }
+
     public synchronized Map<String,Object> issueCredential() {
         if (!"enabled".equals(status)) throw new IllegalStateException("Core API access is not enabled.");
         return signedRequest("POST", "/api/v1/plugins/credentials", "", null, Map.of());
