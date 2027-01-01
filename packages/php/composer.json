@@ -1,0 +1,27 @@
+{
+  "name": "yvsou/plugin-sdk",
+  "description": "Framework-independent PHP SDK for the YVSOU Plugin Registration Protocol v1",
+  "type": "library",
+  "license": "GPL-3.0-or-later",
+  "require": {
+    "php": "^8.2",
+    "ext-json": "*",
+    "ext-sodium": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Yvsou\\PluginSdk\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Yvsou\\PluginSdk\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.5"
+  }
+}
