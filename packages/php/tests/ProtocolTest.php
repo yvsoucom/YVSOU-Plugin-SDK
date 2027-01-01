@@ -25,6 +25,25 @@ final class ProtocolTest extends TestCase
         self::assertFalse(Protocol::verify($transcript . 'x', $signature, $public));
     }
 
+    public function test_request_transcript_matches_core_shared_conformance_vector_byte_for_byte(): void
+    {
+        $transcript = Protocol::requestTranscript(
+            'get',
+            '/api/v1/plugins/core/identity',
+            '',
+            '00000000-0000-4000-8000-000000000001',
+            '0123456789abcdef0123456789abcdef',
+            1800000000,
+            'AAECAwQFBgcICQoLDA0ODxAREhMUFRYX',
+            'https://core.example.test',
+        );
+
+        self::assertSame(
+            '["yvsou-plugin-request-v1","GET","/api/v1/plugins/core/identity","e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","00000000-0000-4000-8000-000000000001","0123456789abcdef0123456789abcdef","1800000000","AAECAwQFBgcICQoLDA0ODxAREhMUFRYX","https://core.example.test"]',
+            $transcript,
+        );
+    }
+
     public function test_registration_and_poll_transcripts_match_protocol_order(): void
     {
         $pair = sodium_crypto_sign_keypair();

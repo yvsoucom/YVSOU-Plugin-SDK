@@ -1,0 +1,14 @@
+{
+  "name": "yvsou-plugin/__NAMESPACE__",
+  "description": "__DISPLAY_NAME__ Laravel YVSOU plugin",
+  "type": "project",
+  "repositories": [
+    { "type": "vcs", "url": "https://github.com/yvsoucom/YVSOU-Plugin-SDK.git" }
+  ],
+  "require": {
+    "php": "^8.2",
+    "laravel/framework": "^11.0 || ^12.0",
+    "yvsou/plugin-sdk": "dev-dev-4"
+  },
+  "autoload": { "psr-4": { "App\\": "app/" } }
+}

@@ -2,7 +2,7 @@ name: SDK CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev-4]
   pull_request:
   workflow_dispatch:
 
@@ -24,6 +24,16 @@ jobs:
         run: composer validate --strict
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
+      - name: Lint SDK and scaffolder
+        run: |
+          php -l tools/create-plugin.php
+          find packages/php -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Smoke-test generated PHP projects
+        run: |
+          php tools/create-plugin.php php-native ci_native "$RUNNER_TEMP/yvsou-native"
+          php tools/create-plugin.php php-laravel ci_laravel "$RUNNER_TEMP/yvsou-laravel"
+          find "$RUNNER_TEMP/yvsou-native" "$RUNNER_TEMP/yvsou-laravel" -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -r 'foreach ([$argv[1], $argv[2]] as $file) { json_decode(file_get_contents($file), true, 32, JSON_THROW_ON_ERROR); }' "$RUNNER_TEMP/yvsou-native/composer.json" "$RUNNER_TEMP/yvsou-laravel/composer.json"
       - name: Run PHP tests
         run: vendor/bin/phpunit packages/php/tests
 

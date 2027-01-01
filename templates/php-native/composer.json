@@ -1,0 +1,13 @@
+{
+  "name": "yvsou-plugin/__NAMESPACE__",
+  "description": "__DISPLAY_NAME__ YVSOU plugin",
+  "type": "project",
+  "repositories": [
+    { "type": "vcs", "url": "https://github.com/yvsoucom/YVSOU-Plugin-SDK.git" }
+  ],
+  "require": {
+    "php": "^8.2",
+    "yvsou/plugin-sdk": "dev-dev-4"
+  },
+  "autoload": { "psr-4": { "Plugin\\": "src/" } }
+}
