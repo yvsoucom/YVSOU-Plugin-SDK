@@ -1,5 +1,7 @@
 # YVSOU Plugin SDK
 
+Copyright 2027 Hangzhou Domain Zones Technology Co., Ltd. Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
 Language-neutral protocol specification and framework-independent SDK implementations for independent YVSOU plugins.
 
 ## Packages
@@ -9,7 +11,7 @@ Language-neutral protocol specification and framework-independent SDK implementa
 - Protocol: `protocol/protocol-v1.md` — normative wire contract.
 - Conformance: `protocol/sdk-conformance-v1.json` — shared transcript fixtures.
 
-Core and plugin applications consume released SDK packages. This repository is not a runtime service and does not manage plugin processes.
+The SDK implementations and protocol documentation are licensed under Apache-2.0. This repository is not a runtime service and does not manage plugin processes.
 
 ## Development
 
