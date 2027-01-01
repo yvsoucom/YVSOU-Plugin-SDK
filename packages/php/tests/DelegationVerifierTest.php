@@ -67,4 +67,18 @@ final class DelegationVerifierTest extends TestCase
             'resource' => 'shortcode:course-list',
         ], 'eduplugin', 'shortcodes.render', 'shortcode:course-list');
     }
+
+    public function test_wrong_resource_is_rejected(): void
+    {
+        $this->expectException(RuntimeException::class);
+        DelegationVerifier::validateClaims([
+            'success' => true,
+            'subject_id' => 42,
+            'plugin' => 'eduplugin',
+            'scopes' => ['shortcodes.render'],
+            'expires_at' => date(DATE_ATOM, time() + 60),
+            'resource' => 'shortcode:course-list',
+        ], 'eduplugin', 'shortcodes.render', 'shortcode:admin-export');
+    }
+
 }
