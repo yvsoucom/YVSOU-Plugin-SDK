@@ -47,6 +47,19 @@ final class RegistrationClientTest extends TestCase
         self::assertSame($keyId, $second->keyId());
     }
 
+    public function test_http_header_serialization_uses_real_crlf_and_rejects_injection(): void
+    {
+        $method = new ReflectionMethod(RegistrationClient::class, 'serializeHeaders');
+        $method->setAccessible(true);
+        $serialized = $method->invoke(null, ['Accept: application/json', 'X-Test: value']);
+
+        self::assertSame("Accept: application/json\r\nX-Test: value\r\n", $serialized);
+        self::assertStringNotContainsString('\\r\\n', $serialized);
+
+        $this->expectException(RuntimeException::class);
+        $method->invoke(null, ["X-Test: safe\r\nInjected: yes"]);
+    }
+
     public function test_non_https_core_origin_is_rejected(): void
     {
         $this->expectException(RuntimeException::class);
