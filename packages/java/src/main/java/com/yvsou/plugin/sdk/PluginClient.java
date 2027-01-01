@@ -133,6 +133,14 @@ public final class PluginClient {
         return send(verb, path, body, headers);
     }
 
+    public synchronized Map<String,Object> callDelegatedApi(String method, String path, String body,
+            String pluginCredential, String userProxyToken) {
+        if (pluginCredential == null || pluginCredential.isBlank() || userProxyToken == null
+                || userProxyToken.isBlank() || userProxyToken.length() > 256)
+            throw new IllegalArgumentException("Plugin credential and one-time user token are required.");
+        return signedRequest(method, path, body, pluginCredential, Map.of("X-User-Proxy-Token", userProxyToken));
+    }
+
     public synchronized Map<String,Object> introspectDelegation(String namespace, String token) {
         if (namespace == null || !namespace.matches("[a-z][a-z0-9_-]{1,63}") || token == null || token.isBlank() || token.length() > 256)
             throw new IllegalArgumentException("Invalid delegation introspection request.");

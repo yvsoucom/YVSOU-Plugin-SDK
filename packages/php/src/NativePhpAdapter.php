@@ -16,7 +16,7 @@ final class NativePhpAdapter
         if (!is_array($headers)) $headers = [];
         $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
         $path = parse_url((string) ($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
-        $body = file_get_contents('php://input');
+        $body = file_get_contents('php://input', false, null, 0, 262145);
         $result = $plugin->handle($method, is_string($path) ? $path : '/', $headers, is_string($body) ? $body : '');
         http_response_code($result['status']);
         header('Content-Type: application/json; charset=utf-8');
