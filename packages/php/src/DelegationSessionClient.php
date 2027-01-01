@@ -24,9 +24,9 @@ final class DelegationSessionClient
     /**
      * @return array<string,mixed> Core-issued one-time delegation token response.
      */
-    public function requestToken(string $sessionHandle, string $operation, string $resource): array
+    public function requestToken(string $pluginNamespace, string $sessionHandle, string $operation, string $resource): array
     {
-        if ($sessionHandle === '' || strlen($sessionHandle) > 256
+        if (!preg_match('/\\A[a-z][a-z0-9_-]{1,63}\\z/D', $pluginNamespace)) {\n            throw new InvalidArgumentException('Invalid plugin namespace.');\n        }\n        if ($sessionHandle === '' || strlen($sessionHandle) > 256
             || !preg_match('/\\A[A-Za-z0-9_-]{32,256}\\z/D', $sessionHandle)) {
             throw new InvalidArgumentException('Invalid delegation session handle.');
         }
@@ -47,7 +47,7 @@ final class DelegationSessionClient
 
         return $this->registration->signedRequest(
             'POST',
-            '/api/v1/plugins/delegation-sessions/token',
+            '/api/v1/plugins/' . rawurlencode($pluginNamespace) . '/delegation-sessions/token',
             $body,
         );
     }
