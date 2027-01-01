@@ -13,9 +13,6 @@ jobs:
   php:
     name: PHP SDK (PHP 8.2)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: packages/php
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -28,7 +25,7 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
       - name: Run PHP tests
-        run: vendor/bin/phpunit tests
+        run: vendor/bin/phpunit packages/php/tests
 
   java:
     name: Java SDK (Java 17)
