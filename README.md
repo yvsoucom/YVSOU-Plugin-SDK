@@ -13,6 +13,18 @@ Language-neutral protocol specification and framework-independent SDKs for indep
 
 This repository is an SDK, not a runtime service. It does not manage plugin processes, share plugin databases, or move plugin business logic into Core.
 
+## Generate a plugin project
+
+Use the scaffold generator from a checkout of this repository:
+
+```bash
+php tools/create-plugin.php php-native myplugin ../myplugin
+php tools/create-plugin.php php-laravel myplugin ../myplugin
+php tools/create-plugin.php java myplugin ../myplugin
+```
+
+The destination must not already exist. Review the generated README and replace all example operator, Core URL and pinned-key values before deployment. PHP scaffolds currently reference the `dev-4` branch; switch to a published immutable SDK version when one is released. The Java scaffold uses the SDK's current Maven snapshot coordinates and can be built after installing `packages/java` locally.
+
 ## PHP quick start
 
 ```bash
