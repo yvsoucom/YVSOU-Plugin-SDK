@@ -1,5 +1,7 @@
 # YVSOU Plugin Registration and Authentication Protocol v1
 
+Copyright 2027 Hangzhou Domain Zones Technology Co., Ltd. Licensed under the Apache License, Version 2.0. See [../LICENSE](../LICENSE) and [../NOTICE](../NOTICE).
+
 Status: normative protocol contract for all independent plugins.
 
 This protocol is language- and framework-neutral. Laravel, native PHP, Java/Spring, plain Java, and future SDKs MUST implement the same wire contract. SDKs are convenience layers only; Core remains the sole registration authority and independently verifies every request.
