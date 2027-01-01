@@ -156,6 +156,26 @@ class RegistrationClient
         return $response['registration'];
     }
 
+    /**
+     * Verify a Core-issued, one-time user delegation from this registered plugin identity.
+     * The delegation token is placed in the signed request body, never in a URL.
+     *
+     * @return array<string,mixed>
+     */
+    public function introspectDelegation(string $pluginNamespace, string $delegationToken): array
+    {
+        if (!preg_match('/\A[a-z][a-z0-9_-]{1,63}\z/D', $pluginNamespace)
+            || $delegationToken === '' || strlen($delegationToken) > 256) {
+            throw new RuntimeException('Invalid plugin delegation introspection request.');
+        }
+        $body = self::canonical(['delegation_token' => $delegationToken]);
+        return $this->signedRequest(
+            'POST',
+            '/api/v1/plugins/' . rawurlencode($pluginNamespace) . '/introspect',
+            $body,
+        );
+    }
+
     /** Obtain a short-lived Core bearer only after the identity has been enabled. */
     public function issueCredential(): array
     {
