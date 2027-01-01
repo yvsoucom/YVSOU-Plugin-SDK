@@ -5,10 +5,10 @@
  */
 declare(strict_types=1);
 
-namespace Yvsou\\PluginSdk;
+namespace Yvsou\PluginSdk;
 
 use RuntimeException;
-use Yvsou\\PluginSdk\\Protocol;
+use Yvsou\PluginSdk\Protocol;
 
 /**
  * Durable Ed25519 identity and signed Core registration transport.
@@ -259,7 +259,7 @@ class RegistrationClient
         }
         try {
             $decoded = json_decode($responseBody, true, 32, JSON_THROW_ON_ERROR);
-        } catch (\\Throwable $error) {
+        } catch (\Throwable $error) {
             throw new RuntimeException('Core returned invalid JSON.', 0, $error);
         }
         if ((int) $match[1] < 200 || (int) $match[1] >= 300 || !is_array($decoded) || ($decoded['success'] ?? false) !== true) {
@@ -357,7 +357,7 @@ class RegistrationClient
         }
         try {
             return Protocol::decode($value);
-        } catch (\\Throwable) {
+        } catch (\Throwable) {
             return null;
         }
     }
