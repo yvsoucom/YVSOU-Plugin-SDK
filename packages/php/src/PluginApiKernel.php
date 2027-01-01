@@ -9,10 +9,7 @@ namespace Yvsou\PluginSdk;
 
 use Throwable;
 
-/**
- * Framework-neutral HTTP boundary for an independently hosted plugin.
- * Menu definitions and action handlers remain plugin-owned.
- */
+/** Framework-neutral HTTP boundary for an independently hosted plugin. */
 final class PluginApiKernel
 {
     /**
@@ -59,16 +56,14 @@ final class PluginApiKernel
         }
         if (!is_array($payload)) return $this->response(400, ['error' => 'invalid_payload']);
 
-        $operation = null;
-        $resource = null;
         $tag = $payload['tag'] ?? null;
         if ($path === '/api/v1/core/shortcodes/render') {
             $operation = 'shortcodes.render';
-            if (!is_string($tag) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $tag)) return $this->response(400, ['error' => 'invalid_resource']);
+            if (!is_string($tag) || !$this->validId($tag)) return $this->response(400, ['error' => 'invalid_resource']);
             $resource = 'shortcode:' . $tag;
         } elseif ($path === '/api/v1/core/filters/apply') {
             $operation = 'filters.apply';
-            if (!is_string($tag) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $tag)) return $this->response(400, ['error' => 'invalid_resource']);
+            if (!is_string($tag) || !$this->validId($tag)) return $this->response(400, ['error' => 'invalid_resource']);
             $resource = 'filter:' . $tag;
         } elseif ($path === '/api/v1/core/menu/tree') {
             $operation = 'menus.read';
@@ -76,7 +71,7 @@ final class PluginApiKernel
         } elseif ($path === '/api/v1/core/actions/execute') {
             $operation = 'actions.execute';
             $action = $payload['action'] ?? null;
-            if (!is_string($action) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $action)) return $this->response(400, ['error' => 'invalid_resource']);
+            if (!is_string($action) || !$this->validId($action)) return $this->response(400, ['error' => 'invalid_resource']);
             $resource = 'action:' . $action;
         } else {
             return $this->response(404, ['error' => 'not_found']);
@@ -96,7 +91,9 @@ final class PluginApiKernel
         if ($operation === 'menus.read') {
             try {
                 $tree = is_callable($this->menu) ? ($this->menu)($claims) : $this->menu;
-                if (!is_array($tree) || !$this->validMenuTree($tree)) return $this->response(500, ['error' => 'invalid_menu_manifest']);
+                if (!is_array($tree) || !$this->validMenuTree($tree) || !$this->menuActionsRegistered($tree)) {
+                    return $this->response(500, ['error' => 'invalid_menu_manifest']);
+                }
                 return $this->response(200, ['menu' => $tree]);
             } catch (Throwable) {
                 return $this->response(500, ['error' => 'menu_unavailable']);
@@ -109,11 +106,8 @@ final class PluginApiKernel
             if (!is_array($arguments) || count($arguments) > 32) return $this->response(400, ['error' => 'invalid_action_arguments']);
             $handler = $this->actions[$action] ?? null;
             if (!is_callable($handler)) return $this->response(404, ['error' => 'action_not_found']);
-            try {
-                $html = $handler($arguments, $claims);
-            } catch (Throwable) {
-                return $this->response(500, ['error' => 'action_failed']);
-            }
+            try { $html = $handler($arguments, $claims); }
+            catch (Throwable) { return $this->response(500, ['error' => 'action_failed']); }
             if (!is_string($html) || strlen($html) > 131072) return $this->response(500, ['error' => 'invalid_action_result']);
             return $this->response(200, ['html' => $html]);
         }
@@ -140,20 +134,38 @@ final class PluginApiKernel
         return $this->response(200, ['value' => $value]);
     }
 
+    private function validId(string $id): bool
+    {
+        return (bool) preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $id);
+    }
+
     /** @param array<mixed> $nodes */
     private function validMenuTree(array $nodes, int $depth = 0, array &$ids = []): bool
     {
         if ($depth > 8 || count($nodes) > 100) return false;
         foreach ($nodes as $node) {
-            if (!is_array($node) || !is_string($node['id'] ?? null) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $node['id'])
+            if (!is_array($node) || !is_string($node['id'] ?? null) || !$this->validId($node['id'])
                 || isset($ids[$node['id']]) || !is_string($node['label'] ?? null)
                 || trim($node['label']) === '' || strlen($node['label']) > 120) return false;
             $ids[$node['id']] = true;
             $children = $node['children'] ?? [];
             $action = $node['action'] ?? null;
             if (!is_array($children) || ($children !== [] && $action !== null)
-                || ($children === [] && (!is_string($action) || !preg_match('/\A[a-z][a-z0-9_-]{0,63}\z/D', $action)))) return false;
+                || ($children === [] && (!is_string($action) || !$this->validId($action)))) return false;
             if ($children !== [] && !$this->validMenuTree($children, $depth + 1, $ids)) return false;
+        }
+        return true;
+    }
+
+    /** @param array<mixed> $nodes */
+    private function menuActionsRegistered(array $nodes): bool
+    {
+        foreach ($nodes as $node) {
+            if (($node['children'] ?? []) !== []) {
+                if (!$this->menuActionsRegistered($node['children'])) return false;
+            } elseif (!isset($this->actions[$node['action']]) || !is_callable($this->actions[$node['action']])) {
+                return false;
+            }
         }
         return true;
     }

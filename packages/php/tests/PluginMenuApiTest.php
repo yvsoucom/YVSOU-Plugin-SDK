@@ -26,7 +26,8 @@ final class PluginMenuApiTest extends TestCase
         $menu=[['id'=>'finance','label'=>'Finance','children'=>[
             ['id'=>'accounts','label'=>'Accounts','action'=>'account-summary'],
         ]]];
-        $result=$this->request($this->kernel($menu),'/api/v1/core/menu/tree',[],'menus.read','menu:tree');
+        $actions=['account-summary'=>static fn(array $args,array $claims): string => '<p>ok</p>'];
+        $result=$this->request($this->kernel($menu,$actions),'/api/v1/core/menu/tree',[],'menus.read','menu:tree');
         self::assertSame(200,$result['status']);
         self::assertSame($menu,$result['body']['menu']);
     }
@@ -34,6 +35,13 @@ final class PluginMenuApiTest extends TestCase
     public function test_menu_rejects_invalid_or_ambiguous_tree(): void
     {
         $result=$this->request($this->kernel([['id'=>'x','label'=>'Invalid','children'=>[]]]),'/api/v1/core/menu/tree',[],'menus.read','menu:tree');
+        self::assertSame(500,$result['status']);
+    }
+
+    public function test_menu_rejects_action_not_registered_by_plugin(): void
+    {
+        $menu=[['id'=>'finance','label'=>'Finance','action'=>'unregistered']];
+        $result=$this->request($this->kernel($menu),'/api/v1/core/menu/tree',[],'menus.read','menu:tree');
         self::assertSame(500,$result['status']);
     }
 
