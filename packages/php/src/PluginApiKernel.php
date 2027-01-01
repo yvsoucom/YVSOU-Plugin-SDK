@@ -91,7 +91,11 @@ final class PluginApiKernel
             return $this->response(403, ['error' => 'delegation_scope_denied']);
         }
 
-        if (is_string($sessionHandle)) {\n            $claims['delegation_session_handle'] = $sessionHandle;\n        }\n\n        if ($operation === 'shortcodes.render') {
+        if (is_string($sessionHandle)) {
+            $claims['delegation_session_handle'] = $sessionHandle;
+        }
+
+        if ($operation === 'shortcodes.render') {
             $tag = $payload['tag'] ?? null;
             $attributes = $payload['attributes'] ?? [];
             $content = $payload['content'] ?? '';
